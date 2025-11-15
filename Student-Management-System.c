@@ -265,11 +265,11 @@ void mainMenu()
         printf("|          Student Management System                |\n");
         printf("+----------------------------------------------------+\n");
         printf("| Student Management (SM)                           |\n");
-        printf("|   + Add             (S)                           |\n");
-        printf("|   + Update          (U)                           |\n");
-        printf("|   + Delete          (D)                           |\n");
+        printf("|   + Add             (AS)                          |\n");
+        printf("|   + Update          (US)                          |\n");
+        printf("|   + Delete          (DS)                          |\n");
         printf("|   + Search          (SR)                          |\n");
-        printf("|   + List            (L)                           |\n");
+        printf("|   + List            (LS)                          |\n");
         printf("| Attendance Management (AM)                        |\n");
         printf("|   + Add             (AA)                          |\n");
         printf("|   + Update          (UA)                          |\n");
@@ -286,11 +286,11 @@ void mainMenu()
         toUpperStr(choice);
 
         // Student Management
-        if (strcmp(choice, "S") == 0) addStudent();
-        else if (strcmp(choice, "U") == 0) updateStudent();
-        else if (strcmp(choice, "D") == 0) deleteStudent();
+        if (strcmp(choice, "AS") == 0) addStudent();
+        else if (strcmp(choice, "US") == 0) updateStudent();
+        else if (strcmp(choice, "DS") == 0) deleteStudent();
         else if (strcmp(choice, "SR") == 0) searchStudent();
-        else if (strcmp(choice, "L") == 0) listAllStudents();
+        else if (strcmp(choice, "LS") == 0) listAllStudents();
 
         // Attendance Management
         else if (strcmp(choice, "AA") == 0) addAttendance();
@@ -524,15 +524,15 @@ void deleteStudent()
         }
 
         // Delete student record
-        FILE *origF = fopen(studentFile, "rb");
-        FILE *tempF = fopen("temp_students.dat", "wb");
-        while (fread(&s, sizeof(Student), 1, origF) == 1)
+        FILE *orginalFile = fopen(studentFile, "rb");
+        FILE *tempFile = fopen("temp_students.dat", "wb");
+        while (fread(&s, sizeof(Student), 1, orginalFile) == 1)
         {
             if (s.id != studentID)
-                fwrite(&s, sizeof(Student), 1, tempF);
+                fwrite(&s, sizeof(Student), 1, tempFile);
         }
-        fclose(origF);
-        fclose(tempF);
+        fclose(orginalFile);
+        fclose(tempFile);
         remove(studentFile);
         rename("temp_students.dat", studentFile);
 
@@ -588,8 +588,8 @@ int deleteResultByStudentID(int studentID)
     if (!resF)
         return 0; // results file not found
 
-    FILE *tempF = fopen("temp_results.dat", "wb");
-    if (!tempF)
+    FILE *tempFile = fopen("temp_results.dat", "wb");
+    if (!tempFile)
     {
         fclose(resF);
         return 0;
@@ -605,11 +605,11 @@ int deleteResultByStudentID(int studentID)
             deleted = 1; // skip this record
             continue;
         }
-        fwrite(&res, sizeof(Result), 1, tempF);
+        fwrite(&res, sizeof(Result), 1, tempFile);
     }
 
     fclose(resF);
-    fclose(tempF);
+    fclose(tempFile);
 
     // Replace original file
     remove(resultFile);
@@ -741,21 +741,21 @@ void addAttendance()
     system("cls");
 
     // Ensure parent folder exists
-#ifdef _WIN32
-    mkdir("attendances");
-#else
-    mkdir("attendances", 0777);
-#endif
+    #ifdef _WIN32
+        mkdir("attendances");
+    #else
+        mkdir("attendances", 0777);
+    #endif
 
     // Now create class folder
     char classFolder[50];
     sprintf(classFolder, "attendances/%d", currentClass);
 
-#ifdef _WIN32
-    mkdir(classFolder);
-#else
-    mkdir(classFolder, 0777);
-#endif
+    #ifdef _WIN32
+        mkdir(classFolder);
+    #else
+        mkdir(classFolder, 0777);
+    #endif
 
 
     char date[12];
@@ -766,8 +766,8 @@ void addAttendance()
     sprintf(attendanceFile, "%s/%s.dat", classFolder, date);
 
     // Open file for writing attendance (overwrite if exists)
-    FILE *f = fopen(attendanceFile, "wb");
-    if (!f)
+    FILE *dateFile = fopen(attendanceFile, "wb");
+    if (!dateFile)
     {
         printf("Failed to create attendance file.\n");
         pauseAndReturn();
@@ -779,7 +779,7 @@ void addAttendance()
     if (!studentF)
     {
         printf("No students found for Class %d.\n", currentClass);
-        fclose(f);
+        fclose(dateFile);
         pauseAndReturn();
         return;
     }
@@ -799,17 +799,13 @@ void addAttendance()
             sprintf(prompt, "Enter attendance for %s (ID: %d): ",s.name, s.id);
 
             getStringInput(prompt, input, 5);
-
-
-
             status = toupper(input[0]);
 
             if (status == 'P' || status == 'A')
             {
                 a.studentID = s.id;
-
                 a.status = status;
-                fwrite(&a, sizeof(Attendance), 1, f);
+                fwrite(&a, sizeof(Attendance), 1, dateFile);
                 break;
             }
             else
@@ -820,7 +816,7 @@ void addAttendance()
     }
 
     fclose(studentF);
-    fclose(f);
+    fclose(dateFile);
 
     printf("\nAttendance for %s saved successfully!\n", date);
     pauseAndReturn();
@@ -834,15 +830,15 @@ void updateAttendance()
     char date[12];
     char attendanceFile[100];
     char choice[5];
-    FILE *f = NULL;
+    FILE *dateFile = NULL;
 
     // Step 1 & 2: Get date and check file
     while (1)
     {
         getStringInput("Enter date to update (YYYY-MM-DD): ", date, 12);
         sprintf(attendanceFile, "attendances/%d/%s.dat", currentClass, date);
-        f = fopen(attendanceFile, "rb+"); // open for reading and writing
-        if (f)
+        dateFile = fopen(attendanceFile, "rb+"); // open for reading and writing
+        if (dateFile)
             break;
         else
         {
@@ -864,10 +860,10 @@ void updateAttendance()
         getStringInput("Enter Student ID to update: ", input, 10);
         studentID = atoi(input);
 
-        rewind(f); // go to start of file
+        rewind(dateFile); // go to start of file
         found = 0;
 
-        while (fread(&a, sizeof(Attendance), 1, f) == 1)
+        while (fread(&a, sizeof(Attendance), 1, dateFile) == 1)
         {
             if (a.studentID == studentID)
             {
@@ -876,15 +872,16 @@ void updateAttendance()
             }
         }
 
-        if (found)
+        if (found){
             break;
+        }
         else
         {
             printf("Student ID %d not found in attendance file.\n", studentID);
             getStringInput("Retry? (Y = Retry, N = Back to Menu): ", choice, 5);
             if (toupper(choice[0]) == 'N')
             {
-                fclose(f);
+                fclose(dateFile);
                 return;
             }
         }
@@ -911,22 +908,22 @@ void updateAttendance()
     }
 
     // Step 7: Update the record in file
-    rewind(f);
+    rewind(dateFile);
     Attendance temp;
     long pos;
-    while (fread(&temp, sizeof(Attendance), 1, f) == 1)
+    while (fread(&temp, sizeof(Attendance), 1, dateFile) == 1)
     {
         if (temp.studentID == studentID)
         {
-            pos = ftell(f) - sizeof(Attendance);
-            fseek(f, pos, SEEK_SET);
-            fwrite(&a, sizeof(Attendance), 1, f);
-            fflush(f);
+            pos = ftell(dateFile) - sizeof(Attendance);
+            fseek(dateFile, pos, SEEK_SET);
+            fwrite(&a, sizeof(Attendance), 1, dateFile);
+            fflush(dateFile);
             break;
         }
     }
 
-    fclose(f);
+    fclose(dateFile);
 
     // Step 8: Show updated record
     printf("\nUpdated attendance for Student ID %d: %c\n", studentID, a.status);
@@ -942,7 +939,7 @@ void searchAttendanceByDate()
 
     char date[12];
     char attendanceFile[100];
-    FILE *f = NULL;
+    FILE *dateFile = NULL;
     char choice[5];
 
     while (1)
@@ -952,8 +949,8 @@ void searchAttendanceByDate()
         // Build file name
         sprintf(attendanceFile, "attendances/%d/%s.dat", currentClass, date);
 
-        f = fopen(attendanceFile, "rb");
-        if (f)
+        dateFile = fopen(attendanceFile, "rb");
+        if (dateFile)
             break; // file found, proceed
         else
         {
@@ -978,12 +975,12 @@ void searchAttendanceByDate()
     if (!studentF)
     {
         printf("Student file not found!\n");
-        fclose(f);
+        fclose(dateFile);
         pauseAndReturn();
         return;
     }
 
-    while (fread(&a, sizeof(Attendance), 1, f) == 1)
+    while (fread(&a, sizeof(Attendance), 1, dateFile) == 1)
     {
         // Lookup student name by ID
         rewind(studentF);
@@ -1000,7 +997,7 @@ void searchAttendanceByDate()
 
     }
 
-    fclose(f);
+    fclose(dateFile);
     fclose(studentF);
 
     pauseAndReturn();
