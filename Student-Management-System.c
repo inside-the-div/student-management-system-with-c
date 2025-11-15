@@ -317,40 +317,41 @@ void mainMenu()
 }
 
 
-// ======= Dummy Functions =======
 void addStudent()
 {
-    system("cls"); // Clear console (use "clear" for Linux/macOS)
+    system("cls"); // Clear the console screen (use "clear" instead when running on Linux/macOS)
 
     Student s;
     FILE *file;
     int lastId = 0;
 
-    // Open file in read+append mode to get last ID
+    // Try to open the student file in read+write mode.
+    // If it doesn't exist, create a new one.
     file = fopen(studentFile, "rb+");
     if (!file)
     {
-        // File does not exist, create it
-        file = fopen(studentFile, "wb+");
+        file = fopen(studentFile, "wb+"); // Create new file
         if (!file)
         {
             printf("Unable to open student file.\n");
-            return;
+            return; // Stop function if file couldn't be created
         }
     }
 
-    // Get last ID
+    // Read through the entire file to find the last student ID.
+    // This ensures auto-increment works even after restarting the program.
     Student temp;
     while (fread(&temp, sizeof(Student), 1, file) == 1)
     {
-        lastId = temp.id;
+        lastId = temp.id; // Update lastId with the latest read ID
     }
 
-    s.id = lastId + 1;         // auto-increment
-    s.classNo = currentClass;  // assign current class
+    s.id = lastId + 1;        // Auto-increment student ID
+    s.classNo = currentClass; // Assign currently selected class
 
     printf("\n--- Add New Student ---\n");
 
+    // Collect user inputs for all student fields
     getStringInput("Enter student name: ", s.name, 50);
     getStringInput("Enter phone: ", s.phone, 15);
     getStringInput("Enter parent 1 phone: ", s.parent1, 15);
@@ -360,19 +361,22 @@ void addStudent()
     getStringInput("Enter address: ", s.address, 100);
     getStringInput("Enter email: ", s.email, 50);
 
-    // Append to file
+    // Move file pointer to the end so new student record can be added
     fseek(file, 0, SEEK_END);
+
+    // Write the new student record to the file
     fwrite(&s, sizeof(Student), 1, file);
 
-    fclose(file);
+    fclose(file); // Close the file
 
     printf("\nStudent registered successfully with ID: %d\n", s.id);
-    pauseAndReturn();
+
+    pauseAndReturn(); // Pause screen and return to menu
 }
 
 void updateStudent()
 {
-    system("cls"); // Clear console
+    system("cls"); // Clear console screen
 
     int id;
     char input[100];
@@ -380,16 +384,18 @@ void updateStudent()
 
     FILE *file;
     Student s;
-    long pos;
-    int found;
+    long pos;     // File position of the record to update
+    int found;    // Flag to check if student exists
 
-    while (1) // loop to allow retry
+    while (1) // Loop allows retry if ID not found
     {
         printf("\n--- Update Student ---\n");
-        getStringInput("Enter Student ID to update: ", input, 10);
-        id = atoi(input);
 
-        file = fopen(studentFile, "rb+");
+        // Get student ID from user
+        getStringInput("Enter Student ID to update: ", input, 10);
+        id = atoi(input); // Convert to integer
+
+        file = fopen(studentFile, "rb+"); // Open file for reading & writing
         if (!file)
         {
             printf("No student records found.\n");
@@ -397,22 +403,24 @@ void updateStudent()
             return;
         }
 
-        // Search student by ID
+        // Search the student record by ID
         found = 0;
         while (fread(&s, sizeof(Student), 1, file) == 1)
         {
             if (s.id == id)
             {
                 found = 1;
-                pos = ftell(file) - sizeof(Student); // position to update
+                pos = ftell(file) - sizeof(Student); // Save position to overwrite
                 break;
             }
         }
 
+        // If student not found, allow retry
         if (!found)
         {
             fclose(file);
-            // Ask user to retry or go back
+
+            // Ask user if they want to retry
             while (1)
             {
                 getStringInput("Student not found. Retry? (Y/N): ", choice, 5);
@@ -420,27 +428,29 @@ void updateStudent()
 
                 if (strcmp(choice, "Y") == 0)
                 {
-                    break; // break inner loop to retry
+                    break; // Retry outer loop
                 }
                 else if (strcmp(choice, "N") == 0)
                 {
-                    return; // go back to menu
+                    return; // Exit to menu
                 }
                 else
                 {
                     printf("Invalid choice! Enter Y or N.\n");
                 }
             }
-            continue; // retry outer loop
+
+            continue; // Retry ID entry
         }
 
-        // Student found
+        // Student found — show current details
         system("cls");
         printf("\nCurrent Student Info:\n");
         displayStudent(s, 1);
 
         printf("\nEnter new values (leave blank to keep current):\n");
 
+        // Update each field only if user enters a new value
         getStringInput("New Name: ", input, 50);
         if (strlen(input) > 0) strcpy(s.name, input);
 
@@ -465,34 +475,35 @@ void updateStudent()
         getStringInput("New Email: ", input, 50);
         if (strlen(input) > 0) strcpy(s.email, input);
 
-        // Write updated record back
+        // Move file pointer to the exact record position and write updated data
         fseek(file, pos, SEEK_SET);
         fwrite(&s, sizeof(Student), 1, file);
+
         fclose(file);
 
         printf("\nStudent updated successfully!\n");
-        displayStudent(s,1);
+        displayStudent(s, 1); // Show updated details
         pauseAndReturn();
-        return; // return to main menu after successful update
+        return; // Return to menu after successful update
     }
 }
 
 
-
 void deleteStudent()
 {
-    system("cls");
+    system("cls"); // Clear console
 
     char input[10];
     char choice[5];
     int studentID;
 
-    while (1)
+    while (1) // Loop to allow retry if ID not found
     {
+        // Get student ID to delete
         getStringInput("Enter Student ID to delete: ", input, 10);
         studentID = atoi(input);
 
-        // Check if student exists
+        // First check if the student exists
         FILE *studentF = fopen(studentFile, "rb");
         if (!studentF)
         {
@@ -503,6 +514,8 @@ void deleteStudent()
 
         Student s;
         int found = 0;
+
+        // Search for student by ID
         while (fread(&s, sizeof(Student), 1, studentF) == 1)
         {
             if (s.id == studentID)
@@ -513,33 +526,59 @@ void deleteStudent()
         }
         fclose(studentF);
 
+        // Handle "student not found" case
         if (!found)
         {
             printf("Student ID %d not found.\n", studentID);
             getStringInput("Retry? (Y = Retry, N = Back to Menu): ", choice, 5);
+
+            // If user chooses N → exit to menu
             if (toupper(choice[0]) == 'N')
                 return;
             else
-                continue;
+                continue; // Retry entering ID
         }
 
-        // Delete student record
+        /*
+            ------------------------------
+            DELETE STUDENT RECORD
+            ------------------------------
+            Process:
+            1. Read from original student file
+            2. Write all students *except* the target student to a temporary file
+            3. Replace the original file with the temp file
+        */
+
         FILE *orginalFile = fopen(studentFile, "rb");
         FILE *tempFile = fopen("temp_students.dat", "wb");
+
         while (fread(&s, sizeof(Student), 1, orginalFile) == 1)
         {
             if (s.id != studentID)
                 fwrite(&s, sizeof(Student), 1, tempFile);
         }
+
         fclose(orginalFile);
         fclose(tempFile);
+
+        // Replace original file with new file
         remove(studentFile);
         rename("temp_students.dat", studentFile);
 
-        // Delete result
+        // Delete student result records
         deleteResultByStudentID(studentID);
 
-        // Delete attendance from all files in attendance folder
+        /*
+            ----------------------------------------------
+            DELETE ATTENDANCE RECORDS FOR THIS STUDENT
+            ----------------------------------------------
+            Steps:
+            - Loop through all attendance files inside:
+                  attendances/class_X/
+            - For each attendance file, copy all entries except this student's
+            - Replace original attendance file
+        */
+
         char folderPath[100];
         sprintf(folderPath, "attendances\\class_%d\\*", currentClass);
 
@@ -550,6 +589,7 @@ void deleteStudent()
         {
             do
             {
+                // Skip folders and focus only on attendance files
                 if (!(findFileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
                 {
                     char filePath[150];
@@ -560,180 +600,220 @@ void deleteStudent()
 
                     FILE *tempAtt = fopen("temp_att.dat", "wb");
                     Attendance a;
+
+                    // Copy all attendance except this student's
                     while (fread(&a, sizeof(Attendance), 1, attF) == 1)
                     {
                         if (a.studentID != studentID)
                             fwrite(&a, sizeof(Attendance), 1, tempAtt);
                     }
+
                     fclose(attF);
                     fclose(tempAtt);
 
+                    // Replace original attendance file
                     remove(filePath);
                     rename("temp_att.dat", filePath);
                 }
+
             } while (FindNextFile(hFind, &findFileData) != 0);
+
             FindClose(hFind);
         }
 
         printf("\nStudent ID %d deleted successfully!\n", studentID);
         pauseAndReturn();
-        return;
+        return; // Return to main menu after successful delete
     }
 }
 
 
 int deleteResultByStudentID(int studentID)
 {
+    // Open the result file for reading
     FILE *resF = fopen(resultFile, "rb");
     if (!resF)
-        return 0; // results file not found
+        return 0; // If results file doesn't exist, nothing to delete
 
+    // Create a temporary file to store all results except the one to delete
     FILE *tempFile = fopen("temp_results.dat", "wb");
     if (!tempFile)
     {
         fclose(resF);
-        return 0;
+        return 0; // Failed to create temp file
     }
 
     Result res;
-    int deleted = 0;
+    int deleted = 0; // Will be set to 1 if a matching record is found
 
+    // Read through each result record
     while (fread(&res, sizeof(Result), 1, resF) == 1)
     {
+        // Skip (do not write) result records belonging to the target student
         if (res.studentID == studentID)
         {
-            deleted = 1; // skip this record
-            continue;
+            deleted = 1;  // Found and removed the record
+            continue;     // Skip writing to temp file
         }
+
+        // Write all other records to temporary file
         fwrite(&res, sizeof(Result), 1, tempFile);
     }
 
     fclose(resF);
     fclose(tempFile);
 
-    // Replace original file
+    // Replace original results file with updated file
     remove(resultFile);
     rename("temp_results.dat", resultFile);
 
-    return deleted; // 1 if deleted, 0 if not found
+    return deleted; // Returns 1 if deleted, 0 if no matching record existed
 }
 
 
 void searchStudent()
 {
-    system("cls"); // clear window
-    char input[100];
-    char choice[5];
-    FILE *file;
-    Student s;
-    int found;
+    system("cls"); // Clear screen
 
-    while (1) // retry loop
+    char userInput[100];
+    char retryChoice[5];
+    FILE *filePointer;
+    Student studentRecord;
+    int isFound;
+
+    while (1) // Loop to allow retry if student is not found
     {
         printf("\n--- Search Student ---\n");
-        getStringInput("Search by ID or Name? (ID/NAME): ", input, 10);
-        toUpperStr(input);
 
-        file = fopen(studentFile, "rb");
-        if (!file)
+        // Ask user whether they want to search by ID or Name
+        getStringInput("Search by ID or Name? (ID/NAME): ", userInput, 10);
+        toUpperStr(userInput);
+
+        // Open student file
+        filePointer = fopen(studentFile, "rb");
+        if (!filePointer)
         {
             printf("No student records found.\n");
             pauseAndReturn();
             return;
         }
 
-        found = 0;
+        isFound = 0; // Reset for each search
 
-        if (strcmp(input, "ID") == 0)
+        // ---------------------------------------------------------
+        // SEARCH BY STUDENT ID
+        // ---------------------------------------------------------
+        if (strcmp(userInput, "ID") == 0)
         {
-            getStringInput("Enter Student ID: ", input, 10);
-            int id = atoi(input);
+            getStringInput("Enter Student ID: ", userInput, 10);
+            int searchID = atoi(userInput);
 
-            while (fread(&s, sizeof(Student), 1, file) == 1)
+            // Scan each student from file
+            while (fread(&studentRecord, sizeof(Student), 1, filePointer) == 1)
             {
-                if (s.id == id)
+                if (studentRecord.id == searchID)
                 {
-                    found = 1;
-                    displayStudent(s, 1); // show header
+                    isFound = 1;
+                    displayStudent(studentRecord, 1); // Display with header
                     break;
                 }
             }
         }
-        else if (strcmp(input, "NAME") == 0)
+        // ---------------------------------------------------------
+        // SEARCH BY STUDENT NAME
+        // ---------------------------------------------------------
+        else if (strcmp(userInput, "NAME") == 0)
         {
-            getStringInput("Enter full Student Name: ", input, 50);
+            getStringInput("Enter full Student Name: ", userInput, 50);
 
-            while (fread(&s, sizeof(Student), 1, file) == 1)
+            // Read all students and match exact name
+            while (fread(&studentRecord, sizeof(Student), 1, filePointer) == 1)
             {
-                if (strcmp(s.name, input) == 0)
+                if (strcmp(studentRecord.name, userInput) == 0)
                 {
-                    found = 1;
-                    displayStudent(s, 1); // show header
+                    isFound = 1;
+                    displayStudent(studentRecord, 1);
                     break;
                 }
             }
         }
+        // ---------------------------------------------------------
+        // INVALID OPTION
+        // ---------------------------------------------------------
         else
         {
             printf("Invalid option! Please enter ID or NAME.\n");
-            fclose(file);
-            continue;
+            fclose(filePointer);
+            continue; // Try again
         }
 
-        fclose(file);
+        fclose(filePointer);
 
-        if (!found)
+        // ---------------------------------------------------------
+        // IF STUDENT NOT FOUND → ASK TO RETRY
+        // ---------------------------------------------------------
+        if (!isFound)
         {
-            while (1)
+            while (1) // Loop until valid Y/N input
             {
-                getStringInput("Student not found. Retry? (Y/N): ", choice, 5);
-                toUpperStr(choice);
+                getStringInput("Student not found. Retry? (Y/N): ", retryChoice, 5);
+                toUpperStr(retryChoice);
 
-                if (strcmp(choice, "Y") == 0)
-                    break; // retry outer loop
-                else if (strcmp(choice, "N") == 0)
-                    return; // go back to menu
+                if (strcmp(retryChoice, "Y") == 0)
+                    break; // Retry full search
+                else if (strcmp(retryChoice, "N") == 0)
+                    return; // Exit to menu
                 else
                     printf("Invalid choice! Enter Y or N.\n");
             }
         }
+        // ---------------------------------------------------------
+        // SUCCESS → RETURN TO MENU
+        // ---------------------------------------------------------
         else
         {
             pauseAndReturn();
-            return; // found, return to menu
+            return;
         }
     }
 }
 
+
+
 void listAllStudents()
 {
-    system("cls"); // Clear console (use "clear" for Linux/macOS)
+    system("cls"); // Clear console
 
-    FILE *file = fopen(studentFile, "rb");
-    if (!file)
+    // Open student file for reading
+    FILE *filePointer = fopen(studentFile, "rb");
+    if (!filePointer)
     {
         printf("\nNo student records found for Class %d.\n", currentClass);
         pauseAndReturn();
         return;
     }
 
-    Student s;
+    Student studentRecord;
+    int studentCount = 0;
 
-    int count = 0;
-    while (fread(&s, sizeof(Student), 1, file) == 1)
+    /*
+        Read all students from the file.
+        displayStudent() prints header only for the first record.
+    */
+    while (fread(&studentRecord, sizeof(Student), 1, filePointer) == 1)
     {
-        displayStudent(s, count == 0);
-        count++;
+        displayStudent(studentRecord, studentCount == 0);
+        studentCount++;
     }
 
-    if (count == 0)
+    // If no student found in file, show message
+    if (studentCount == 0)
         printf("No students registered yet.\n");
 
-    fclose(file);
+    fclose(filePointer);
 
-    pauseAndReturn();
+    pauseAndReturn(); // Wait for user before going back to menu
 }
-
 
 
 void addAttendance()
@@ -827,78 +907,89 @@ void updateAttendance()
 {
     system("cls");
 
-    char date[12];
-    char attendanceFile[100];
-    char choice[5];
-    FILE *dateFile = NULL;
+    char dateInput[12];
+    char attendanceFilePath[100];
+    char retryChoice[5];
+    FILE *attendanceFile = NULL;
 
-    // Step 1 & 2: Get date and check file
+    // ============================
+    // Step 1 & 2: Ask for date and check if attendance file exists
+    // ============================
     while (1)
     {
-        getStringInput("Enter date to update (YYYY-MM-DD): ", date, 12);
-        sprintf(attendanceFile, "attendances/%d/%s.dat", currentClass, date);
-        dateFile = fopen(attendanceFile, "rb+"); // open for reading and writing
-        if (dateFile)
-            break;
-        else
-        {
-            printf("No attendance found for %s.\n", date);
-            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", choice, 5);
-            if (toupper(choice[0]) == 'N')
-                return;
-        }
+        getStringInput("Enter date to update (YYYY-MM-DD): ", dateInput, 12);
+
+        // Build file path for the selected date
+        sprintf(attendanceFilePath, "attendances/%d/%s.dat", currentClass, dateInput);
+
+        // Try opening the attendance file
+        attendanceFile = fopen(attendanceFilePath, "rb+");
+        if (attendanceFile)
+            break; // file exists → proceed
+
+        // File not found → ask user to retry
+        printf("No attendance found for %s.\n", dateInput);
+        getStringInput("Retry? (Y = Retry, N = Back to Menu): ", retryChoice, 5);
+        if (toupper(retryChoice[0]) == 'N')
+            return;
     }
 
-    int studentID;
-    Attendance a;
-    int found = 0;
+    int enteredStudentID;
+    Attendance attendanceRecord;
+    int recordFound = 0;
 
-    // Step 3 & 4: Get student ID
+    // ============================
+    // Step 3 & 4: Search for specific student ID inside the attendance file
+    // ============================
     while (1)
     {
-        char input[10];
-        getStringInput("Enter Student ID to update: ", input, 10);
-        studentID = atoi(input);
+        char studentInput[10];
+        getStringInput("Enter Student ID to update: ", studentInput, 10);
+        enteredStudentID = atoi(studentInput);
 
-        rewind(dateFile); // go to start of file
-        found = 0;
+        rewind(attendanceFile); // Start reading from beginning
+        recordFound = 0;
 
-        while (fread(&a, sizeof(Attendance), 1, dateFile) == 1)
+        while (fread(&attendanceRecord, sizeof(Attendance), 1, attendanceFile) == 1)
         {
-            if (a.studentID == studentID)
+            if (attendanceRecord.studentID == enteredStudentID)
             {
-                found = 1;
+                recordFound = 1; // record found!
                 break;
             }
         }
 
-        if (found){
-            break;
-        }
-        else
+        if (recordFound)
+            break; // proceed to update
+
+        // Student not found → ask user
+        printf("Student ID %d not found in attendance file.\n", enteredStudentID);
+        getStringInput("Retry? (Y = Retry, N = Back to Menu): ", retryChoice, 5);
+
+        if (toupper(retryChoice[0]) == 'N')
         {
-            printf("Student ID %d not found in attendance file.\n", studentID);
-            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", choice, 5);
-            if (toupper(choice[0]) == 'N')
-            {
-                fclose(dateFile);
-                return;
-            }
+            fclose(attendanceFile);
+            return;
         }
     }
 
-    // Step 5: Show current status
-    printf("Current attendance status: %c\n", a.status);
+    // ============================
+    // Step 5: Show current attendance
+    // ============================
+    printf("Current attendance status: %c\n", attendanceRecord.status);
 
-    // Step 6: Get new status
+    // ============================
+    // Step 6: Get updated status
+    // ============================
     while (1)
     {
-        char input[5];
-        getStringInput("Enter new status (P/A): ", input, 5);
-        char status = toupper(input[0]);
-        if (status == 'P' || status == 'A')
+        char statusInput[5];
+        getStringInput("Enter new status (P/A): ", statusInput, 5);
+        char newStatus = toupper(statusInput[0]);
+
+        if (newStatus == 'P' || newStatus == 'A')
         {
-            a.status = status;
+            attendanceRecord.status = newStatus;
             break;
         }
         else
@@ -907,26 +998,34 @@ void updateAttendance()
         }
     }
 
-    // Step 7: Update the record in file
-    rewind(dateFile);
-    Attendance temp;
-    long pos;
-    while (fread(&temp, sizeof(Attendance), 1, dateFile) == 1)
+    // ============================
+    // Step 7: Rewrite the updated record back into the file
+    // ============================
+    rewind(attendanceFile);
+    Attendance tempRecord;
+    long recordPosition;
+
+    while (fread(&tempRecord, sizeof(Attendance), 1, attendanceFile) == 1)
     {
-        if (temp.studentID == studentID)
+        if (tempRecord.studentID == enteredStudentID)
         {
-            pos = ftell(dateFile) - sizeof(Attendance);
-            fseek(dateFile, pos, SEEK_SET);
-            fwrite(&a, sizeof(Attendance), 1, dateFile);
-            fflush(dateFile);
+            // Move file pointer back to overwrite specific record
+            recordPosition = ftell(attendanceFile) - sizeof(Attendance);
+            fseek(attendanceFile, recordPosition, SEEK_SET);
+
+            fwrite(&attendanceRecord, sizeof(Attendance), 1, attendanceFile);
+            fflush(attendanceFile); // ensure data saved
             break;
         }
     }
 
-    fclose(dateFile);
+    fclose(attendanceFile);
 
-    // Step 8: Show updated record
-    printf("\nUpdated attendance for Student ID %d: %c\n", studentID, a.status);
+    // ============================
+    // Step 8: Show confirmation
+    // ============================
+    printf("\nUpdated attendance for Student ID %d: %c\n",
+           enteredStudentID, attendanceRecord.status);
 
     pauseAndReturn();
 }
@@ -937,261 +1036,299 @@ void searchAttendanceByDate()
 {
     system("cls");
 
-    char date[12];
-    char attendanceFile[100];
-    FILE *dateFile = NULL;
-    char choice[5];
+    // Date user wants to search
+    char enteredDate[12];
 
+    // Full file path: attendances/<class>/<date>.dat
+    char attendanceFilePath[100];
+
+    FILE *attendanceFile = NULL;
+    char retryChoice[5];
+
+    // ======================================================
+    // 1. Ask user for date and check attendance file exists
+    // ======================================================
     while (1)
     {
-        getStringInput("Enter date to search (YYYY-MM-DD): ", date, 12);
+        getStringInput("Enter date to search (YYYY-MM-DD): ", enteredDate, 12);
 
-        // Build file name
-        sprintf(attendanceFile, "attendances/%d/%s.dat", currentClass, date);
+        // Build the full file path
+        sprintf(attendanceFilePath, "attendances/%d/%s.dat", currentClass, enteredDate);
 
-        dateFile = fopen(attendanceFile, "rb");
-        if (dateFile)
-            break; // file found, proceed
-        else
-        {
-            printf("No attendance found for %s.\n", date);
-            getStringInput("Do you want to retry? (Y = Retry, N = Back to Menu): ", choice, 5);
-            if (toupper(choice[0]) == 'N')
-                return; // go back to main menu
-            else
-                continue; // retry
-        }
+        attendanceFile = fopen(attendanceFilePath, "rb");
+        if (attendanceFile)
+            break;  // File exists → Proceed
+
+        // File not found
+        printf("No attendance found for %s.\n", enteredDate);
+        getStringInput("Do you want to retry? (Y = Retry, N = Back to Menu): ", retryChoice, 5);
+
+        if (toupper(retryChoice[0]) == 'N')
+            return;  // return to previous menu
     }
 
-    // Read attendance records
-    struct Attendance a;
-    Student s;
+    // Structures to read attendance and match with student
+    Attendance attendanceRecord;
+    Student studentRecord;
 
-    printf("\nAttendance for %s (Class %d):\n", date, currentClass);
+    printf("\nAttendance for %s (Class %d):\n", enteredDate, currentClass);
     printf("ID   Name                     Status\n");
     printf("-----------------------------------\n");
 
-    FILE *studentF = fopen(studentFile, "rb");
-    if (!studentF)
+    // Open student file to match studentID with student name
+    FILE *studentFilePtr = fopen(studentFile, "rb");
+    if (!studentFilePtr)
     {
         printf("Student file not found!\n");
-        fclose(dateFile);
+        fclose(attendanceFile);
         pauseAndReturn();
         return;
     }
 
-    while (fread(&a, sizeof(Attendance), 1, dateFile) == 1)
+    // ======================================================
+    // 2. Read each attendance entry and print student details
+    // ======================================================
+    while (fread(&attendanceRecord, sizeof(Attendance), 1, attendanceFile) == 1)
     {
-        // Lookup student name by ID
-        rewind(studentF);
-        int found = 0;
-        while (fread(&s, sizeof(Student), 1, studentF) == 1)
+        rewind(studentFilePtr);   // restart student list scan for each attendance record
+
+        int studentFound = 0;
+
+        // Find matching student record by ID
+        while (fread(&studentRecord, sizeof(Student), 1, studentFilePtr) == 1)
         {
-            if (s.id == a.studentID)
+            if (studentRecord.id == attendanceRecord.studentID)
             {
-                printf("%-4d %-24s %-6c\n", s.id, s.name, a.status);
-                found = 1;
+                printf("%-4d %-24s %-6c\n",
+                       studentRecord.id,
+                       studentRecord.name,
+                       attendanceRecord.status);
+
+                studentFound = 1;
                 break;
             }
         }
-
     }
 
-    fclose(dateFile);
-    fclose(studentF);
+    fclose(attendanceFile);
+    fclose(studentFilePtr);
 
     pauseAndReturn();
 }
-
 
 void addResult()
 {
     system("cls");
 
-    int studentID;
-    char choice[5];
-    char input[10];
+    int enteredStudentID;
+    char retryChoice[5];
+    char inputBuffer[10];
 
-    // Step 1 & 2: Get student ID and check if exists
+    // ====================================================
+    // 1. Ask for Student ID and verify if student exists
+    // ====================================================
     while (1)
     {
-        getStringInput("Enter Student ID to add result: ", input, 10);
-        studentID = atoi(input);
+        getStringInput("Enter Student ID to add result: ", inputBuffer, 10);
+        enteredStudentID = atoi(inputBuffer);
 
-        Student s;
-        FILE *studentF = fopen(studentFile, "rb");
-        if (!studentF)
+        FILE *studentFilePtr = fopen(studentFile, "rb");
+        if (!studentFilePtr)
         {
             printf("Student file not found!\n");
             pauseAndReturn();
             return;
         }
 
-        int found = 0;
-        while (fread(&s, sizeof(Student), 1, studentF) == 1)
+        Student studentRecord;
+        int studentFound = 0;
+
+        // Search for the student inside student file
+        while (fread(&studentRecord, sizeof(Student), 1, studentFilePtr) == 1)
         {
-            if (s.id == studentID)
+            if (studentRecord.id == enteredStudentID)
             {
-                found = 1;
+                studentFound = 1;
                 break;
             }
         }
-        fclose(studentF);
+        fclose(studentFilePtr);
 
-        if (found)
-            break; // student found
-        else
-        {
-            printf("Student ID %d not found.\n", studentID);
-            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", choice, 5);
-            if (toupper(choice[0]) == 'N')
-                return;
-        }
+        if (studentFound)
+            break;  // Student exists → proceed
+
+        // Student not found → ask for retry
+        printf("Student ID %d not found.\n", enteredStudentID);
+        getStringInput("Retry? (Y = Retry, N = Back to Menu): ", retryChoice, 5);
+
+        if (toupper(retryChoice[0]) == 'N')
+            return;  // Exit to main menu
     }
 
-    // Step 3: Check subjects file
-    char subjectFile[50];
-    sprintf(subjectFile, "class_%d_subjects.txt", currentClass);
-    FILE *subF = fopen(subjectFile, "r");
-    if (!subF)
+    // ====================================================
+    // 2. Load subjects from class_X_subjects.txt
+    // ====================================================
+    char subjectFileName[50];
+    sprintf(subjectFileName, "class_%d_subjects.txt", currentClass);
+
+    FILE *subjectFilePtr = fopen(subjectFileName, "r");
+    if (!subjectFilePtr)
     {
         printf("Subjects file not found for Class %d.\n", currentClass);
         pauseAndReturn();
         return;
     }
 
-    // Read subjects into array
     char subjects[MAX_SUBJECTS][30];
     int subjectCount = 0;
-    while (fgets(subjects[subjectCount], 30, subF) && subjectCount < MAX_SUBJECTS)
+
+    // Read each subject line → store in subjects array
+    while (fgets(subjects[subjectCount], 30, subjectFilePtr) && subjectCount < MAX_SUBJECTS)
     {
-        subjects[subjectCount][strcspn(subjects[subjectCount], "\n")] = 0; // remove newline
+        // Remove newline
+        subjects[subjectCount][strcspn(subjects[subjectCount], "\n")] = 0;
         subjectCount++;
     }
-    fclose(subF);
+    fclose(subjectFilePtr);
 
-    // Step 4 & 5: Get marks for each subject
-    Result res;
-    res.studentID = studentID;
+    // ====================================================
+    // 3. Enter marks for each subject
+    // ====================================================
+    Result newResult;
+    newResult.studentID = enteredStudentID;
+
     for (int i = 0; i < subjectCount; i++)
     {
         while (1)
         {
             char prompt[50];
             sprintf(prompt, "Enter marks for %s: ", subjects[i]);
-            getStringInput(prompt, input, 10);
-            int marks = atoi(input);
-            if (marks >= 0 && marks <= 100) // validate marks
+
+            getStringInput(prompt, inputBuffer, 10);
+            int enteredMarks = atoi(inputBuffer);
+
+            if (enteredMarks >= 0 && enteredMarks <= 100)
             {
-                res.marks[i] = marks;
+                newResult.marks[i] = enteredMarks;
                 break;
             }
             else
             {
-                printf("Invalid marks! Enter 0-100.\n");
+                printf("Invalid marks! Enter a value between 0-100.\n");
             }
         }
     }
 
-    // Step 6: Store in results file
-    FILE *resF = fopen(resultFile, "ab");
-    if (!resF)
+    // ====================================================
+    // 4. Save result into result file
+    // ====================================================
+    FILE *resultFilePtr = fopen(resultFile, "ab");
+    if (!resultFilePtr)
     {
         printf("Failed to open results file.\n");
         pauseAndReturn();
         return;
     }
 
-    fwrite(&res, sizeof(Result), 1, resF);
-    fclose(resF);
+    fwrite(&newResult, sizeof(Result), 1, resultFilePtr);
+    fclose(resultFilePtr);
 
-    printf("\nResult added successfully for Student ID %d!\n", studentID);
+    printf("\nResult added successfully for Student ID %d!\n", enteredStudentID);
     pauseAndReturn();
 }
 
 
 void viewResult()
 {
-    system("cls");
+    system("cls"); // Clear console
 
-    char input[10];
-    char choice[5];
-    int studentID;
+    char inputBuffer[10];
+    char retryChoice[5];
+    int enteredStudentID;
 
-    Student s;
-    Result res;
+    Student studentRecord;
+    Result studentResult;
 
-    // Retry loop for student ID
+    // =====================================================
+    // 1. Retry loop for student ID input
+    // =====================================================
     while (1)
     {
-        getStringInput("Enter Student ID to view result: ", input, 10);
-        studentID = atoi(input);
+        getStringInput("Enter Student ID to view result: ", inputBuffer, 10);
+        enteredStudentID = atoi(inputBuffer);
 
+        // -------------------------------------
         // Check if student exists
-        FILE *studentF = fopen(studentFile, "rb");
-        if (!studentF)
+        // -------------------------------------
+        FILE *studentFilePtr = fopen(studentFile, "rb");
+        if (!studentFilePtr)
         {
             printf("Student file not found!\n");
             pauseAndReturn();
             return;
         }
 
-        int foundStudent = 0;
-        while (fread(&s, sizeof(Student), 1, studentF) == 1)
+        int studentFound = 0;
+        while (fread(&studentRecord, sizeof(Student), 1, studentFilePtr) == 1)
         {
-            if (s.id == studentID)
+            if (studentRecord.id == enteredStudentID)
             {
-                foundStudent = 1;
+                studentFound = 1;
                 break;
             }
         }
-        fclose(studentF);
+        fclose(studentFilePtr);
 
-        if (!foundStudent)
+        if (!studentFound)
         {
-            printf("Student ID %d not found.\n", studentID);
-            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", choice, 5);
-            if (toupper(choice[0]) == 'N')
+            printf("Student ID %d not found.\n", enteredStudentID);
+            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", retryChoice, 5);
+            if (toupper(retryChoice[0]) == 'N')
                 return;
             else
                 continue;
         }
 
-        // Student exists, now check results
-        FILE *resF = fopen(resultFile, "rb");
-        if (!resF)
+        // -------------------------------------
+        // Check if result exists for the student
+        // -------------------------------------
+        FILE *resultFilePtr = fopen(resultFile, "rb");
+        if (!resultFilePtr)
         {
             printf("Results file not found!\n");
             pauseAndReturn();
             return;
         }
 
-        int foundResult = 0;
-        while (fread(&res, sizeof(Result), 1, resF) == 1)
+        int resultFound = 0;
+        while (fread(&studentResult, sizeof(Result), 1, resultFilePtr) == 1)
         {
-            if (res.studentID == studentID)
+            if (studentResult.studentID == enteredStudentID)
             {
-                foundResult = 1;
+                resultFound = 1;
                 break;
             }
         }
-        fclose(resF);
+        fclose(resultFilePtr);
 
-        if (!foundResult)
+        if (!resultFound)
         {
-            printf("No result found for Student ID %d.\n", studentID);
-            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", choice, 5);
-            if (toupper(choice[0]) == 'N')
+            printf("No result found for Student ID %d.\n", enteredStudentID);
+            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", retryChoice, 5);
+            if (toupper(retryChoice[0]) == 'N')
                 return;
             else
                 continue;
         }
 
-        // Load subjects
-        char subjectFile[50];
-        sprintf(subjectFile, "class_%d_subjects.txt", currentClass);
-        FILE *subF = fopen(subjectFile, "r");
-        if (!subF)
+        // =====================================================
+        // 2. Load subjects from class file
+        // =====================================================
+        char subjectFileName[50];
+        sprintf(subjectFileName, "class_%d_subjects.txt", currentClass);
+
+        FILE *subjectFilePtr = fopen(subjectFileName, "r");
+        if (!subjectFilePtr)
         {
             printf("Subjects file not found for Class %d.\n", currentClass);
             pauseAndReturn();
@@ -1200,145 +1337,161 @@ void viewResult()
 
         char subjects[MAX_SUBJECTS][30];
         int subjectCount = 0;
-        while (fgets(subjects[subjectCount], 30, subF) && subjectCount < MAX_SUBJECTS)
+        while (fgets(subjects[subjectCount], 30, subjectFilePtr) && subjectCount < MAX_SUBJECTS)
         {
             subjects[subjectCount][strcspn(subjects[subjectCount], "\n")] = 0; // remove newline
             subjectCount++;
         }
-        fclose(subF);
+        fclose(subjectFilePtr);
 
-        // Display result
-        printf("\nResult for %s (ID: %d):\n", s.name, s.id);
+        // =====================================================
+        // 3. Display result
+        // =====================================================
+        printf("\nResult for %s (ID: %d):\n", studentRecord.name, studentRecord.id);
         printf("-------------------------------\n");
         for (int i = 0; i < subjectCount; i++)
         {
-            printf("%-15s : %d\n", subjects[i], res.marks[i]);
+            printf("%-15s : %d\n", subjects[i], studentResult.marks[i]);
         }
 
         pauseAndReturn();
-        return; // exit after successful display
+        return; // Exit after successful display
     }
 }
 
+// ============================================================
+// Function: updateResult
+// Purpose: Update marks for a specific student
+// ============================================================
 void updateResult()
 {
-    system("cls");
+    system("cls"); // Clear console
 
-    char input[10];
-    char choice[5];
-    int studentID;
+    char inputBuffer[10];
+    char retryChoice[5];
+    int enteredStudentID;
 
-    Student s;
-    Result res;
+    Student studentRecord;
+    Result studentResult;
 
-    // Retry loop for student ID
+    // ============================================================
+    // 1. Retry loop for entering valid student ID
+    // ============================================================
     while (1)
     {
-        getStringInput("Enter Student ID to update result: ", input, 10);
-        studentID = atoi(input);
+        getStringInput("Enter Student ID to update result: ", inputBuffer, 10);
+        enteredStudentID = atoi(inputBuffer);
 
+        // -------------------------------
         // Check if student exists
-        FILE *studentF = fopen(studentFile, "rb");
-        if (!studentF)
+        // -------------------------------
+        FILE *studentFilePtr = fopen(studentFile, "rb");
+        if (!studentFilePtr)
         {
             printf("Student file not found!\n");
             pauseAndReturn();
             return;
         }
 
-        int foundStudent = 0;
-        while (fread(&s, sizeof(Student), 1, studentF) == 1)
+        int studentFound = 0;
+        while (fread(&studentRecord, sizeof(Student), 1, studentFilePtr) == 1)
         {
-            if (s.id == studentID)
+            if (studentRecord.id == enteredStudentID)
             {
-                foundStudent = 1;
+                studentFound = 1;
                 break;
             }
         }
-        fclose(studentF);
+        fclose(studentFilePtr);
 
-        if (!foundStudent)
+        if (!studentFound)
         {
-            printf("Student ID %d not found.\n", studentID);
-            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", choice, 5);
-            if (toupper(choice[0]) == 'N')
-                return;
-            else
-                continue;
+            printf("Student ID %d not found.\n", enteredStudentID);
+            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", retryChoice, 5);
+            if (toupper(retryChoice[0]) == 'N') return;
+            else continue;
         }
 
-        // Student exists, now check results
-        FILE *resF = fopen(resultFile, "rb+");
-        if (!resF)
+        // -------------------------------
+        // Check if result exists for student
+        // -------------------------------
+        FILE *resultFilePtr = fopen(resultFile, "rb+");
+        if (!resultFilePtr)
         {
             printf("Results file not found!\n");
             pauseAndReturn();
             return;
         }
 
-        int foundResult = 0;
-        long pos;
-        while (fread(&res, sizeof(Result), 1, resF) == 1)
+        int resultFound = 0;
+        long recordPos;
+        while (fread(&studentResult, sizeof(Result), 1, resultFilePtr) == 1)
         {
-            if (res.studentID == studentID)
+            if (studentResult.studentID == enteredStudentID)
             {
-                foundResult = 1;
-                pos = ftell(resF) - sizeof(Result);
+                resultFound = 1;
+                recordPos = ftell(resultFilePtr) - sizeof(Result); // store position to update
                 break;
             }
         }
 
-        if (!foundResult)
+        if (!resultFound)
         {
-            fclose(resF);
-            printf("No result found for Student ID %d.\n", studentID);
-            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", choice, 5);
-            if (toupper(choice[0]) == 'N')
-                return;
-            else
-                continue;
+            fclose(resultFilePtr);
+            printf("No result found for Student ID %d.\n", enteredStudentID);
+            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", retryChoice, 5);
+            if (toupper(retryChoice[0]) == 'N') return;
+            else continue;
         }
 
-        // Load subjects
-        char subjectFile[50];
-        sprintf(subjectFile, "class_%d_subjects.txt", currentClass);
-        FILE *subF = fopen(subjectFile, "r");
-        if (!subF)
+        // ============================================================
+        // 2. Load subjects for current class
+        // ============================================================
+        char subjectFileName[50];
+        sprintf(subjectFileName, "class_%d_subjects.txt", currentClass);
+
+        FILE *subjectFilePtr = fopen(subjectFileName, "r");
+        if (!subjectFilePtr)
         {
             printf("Subjects file not found for Class %d.\n", currentClass);
-            fclose(resF);
+            fclose(resultFilePtr);
             pauseAndReturn();
             return;
         }
 
         char subjects[MAX_SUBJECTS][30];
         int subjectCount = 0;
-        while (fgets(subjects[subjectCount], 30, subF) && subjectCount < MAX_SUBJECTS)
+        while (fgets(subjects[subjectCount], 30, subjectFilePtr) && subjectCount < MAX_SUBJECTS)
         {
-            subjects[subjectCount][strcspn(subjects[subjectCount], "\n")] = 0;
+            subjects[subjectCount][strcspn(subjects[subjectCount], "\n")] = 0; // remove newline
             subjectCount++;
         }
-        fclose(subF);
+        fclose(subjectFilePtr);
 
-        // Display current marks
-        printf("\nCurrent marks for %s (ID: %d):\n", s.name, s.id);
+        // ============================================================
+        // 3. Display current marks
+        // ============================================================
+        printf("\nCurrent marks for %s (ID: %d):\n", studentRecord.name, studentRecord.id);
         for (int i = 0; i < subjectCount; i++)
         {
-            printf("%-15s : %d\n", subjects[i], res.marks[i]);
+            printf("%-15s : %d\n", subjects[i], studentResult.marks[i]);
         }
 
-        // Input new marks
+        // ============================================================
+        // 4. Input new marks
+        // ============================================================
         for (int i = 0; i < subjectCount; i++)
         {
             while (1)
             {
                 char prompt[50];
                 sprintf(prompt, "Enter new marks for %s: ", subjects[i]);
-                getStringInput(prompt, input, 10);
-                int marks = atoi(input);
+                getStringInput(prompt, inputBuffer, 10);
+
+                int marks = atoi(inputBuffer);
                 if (marks >= 0 && marks <= 100)
                 {
-                    res.marks[i] = marks;
+                    studentResult.marks[i] = marks;
                     break;
                 }
                 else
@@ -1348,47 +1501,52 @@ void updateResult()
             }
         }
 
-        // Update in file
-        fseek(resF, pos, SEEK_SET);
-        fwrite(&res, sizeof(Result), 1, resF);
-        fflush(resF);
-        fclose(resF);
+        // ============================================================
+        // 5. Update record in file
+        // ============================================================
+        fseek(resultFilePtr, recordPos, SEEK_SET);
+        fwrite(&studentResult, sizeof(Result), 1, resultFilePtr);
+        fflush(resultFilePtr);
+        fclose(resultFilePtr);
 
-        printf("\nResult updated successfully for %s (ID: %d)!\n", s.name, s.id);
+        printf("\nResult updated successfully for %s (ID: %d)!\n", studentRecord.name, studentRecord.id);
         pauseAndReturn();
         return;
     }
 }
 
+// ============================================================
+// Function: deleteResult
+// Purpose: Delete result of a specific student
+// ============================================================
 void deleteResult()
 {
     system("cls");
 
-    char input[10];
-    char choice[5];
-    int studentID;
+    char inputBuffer[10];
+    char retryChoice[5];
+    int enteredStudentID;
 
     while (1)
     {
-        getStringInput("Enter Student ID to delete result: ", input, 10);
-        studentID = atoi(input);
+        getStringInput("Enter Student ID to delete result: ", inputBuffer, 10);
+        enteredStudentID = atoi(inputBuffer);
 
-        if (deleteResultByStudentID(studentID))
+        // Use helper function to delete by student ID
+        if (deleteResultByStudentID(enteredStudentID))
         {
-            printf("\nResult deleted successfully for Student ID %d!\n", studentID);
+            printf("\nResult deleted successfully for Student ID %d!\n", enteredStudentID);
             pauseAndReturn();
             return;
         }
         else
         {
-            printf("No result found for Student ID %d.\n", studentID);
-            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", choice, 5);
-            if (toupper(choice[0]) == 'N')
-                return;
+            printf("No result found for Student ID %d.\n", enteredStudentID);
+            getStringInput("Retry? (Y = Retry, N = Back to Menu): ", retryChoice, 5);
+            if (toupper(retryChoice[0]) == 'N') return;
         }
     }
 }
-
 
 void logout()
 {
